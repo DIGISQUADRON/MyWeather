@@ -1,21 +1,21 @@
 # Deploy Automático na EC2 via GitHub Actions
 
 O workflow em [ci-cd.yml](../.github/workflows/ci-cd.yml) executa:
-1. **CI (`ci`):** `dotnet restore`, `dotnet build`, `dotnet test` (unitários e integração), build do `MyWeather.Vue`, `dotnet publish` (`linux-x64` self-contained) e validação dos binários gerados.
-2. **CD (`deploy`):** apenas em `push` para `main` (ou disparo manual), envia os `.tar.gz` para a EC2, atualiza `/opt/myweather-api` e `/opt/myweather-web`, reinicia `myweather-api.service` e `myweather-web.service` no `systemd` e valida `http://127.0.0.1:5106/health`.
+1. **CI (`ci`):** roda em `ubuntu-latest` (`dotnet restore`, `dotnet build`, `dotnet test`, build do `MyWeather.Vue`, `dotnet publish` `linux-x64` self-contained).
+2. **CD (`deploy`):** roda direto no **Self-hosted Runner** da EC2 em `push` para `main`/`master` (ou disparo manual), extrai os pacotes para `/opt/myweather-api` (`127.0.0.1:5000`) e `/opt/myweather-web` (`127.0.0.1:5001`), reinicia `myweather-api.service` e `myweather-web.service` no `systemd` e valida `http://127.0.0.1:5000/health` e `http://127.0.0.1:5001/`.
 
 ---
 
-## 1. Secrets no GitHub
+## 1. Secrets opcionais no GitHub
 
-Em **Settings $\rightarrow$ Secrets and variables $\rightarrow$ Actions**, cadastre:
+Com o **Self-hosted Runner** instalado na EC2, não são necessários secrets de SSH (`EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`). Os únicos secrets opcionais (caso queira sobrescrever os padrões) são:
 
-| Secret | Exemplo / Descrição |
+| Secret | Valor padrão |
 | :--- | :--- |
-| `EC2_HOST` | IP público ou domínio da instância EC2 |
-| `EC2_USER` | Usuário SSH (ex.: `ubuntu` ou `ec2-user`) |
-| `EC2_SSH_KEY` | Conteúdo completo da sua chave privada `.pem` |
-| `EC2_PORT` *(opcional)* | Porta SSH (padrão `22`) |
+| `API_REMOTE_DIR` | `/opt/myweather-api` |
+| `WEB_REMOTE_DIR` | `/opt/myweather-web` |
+| `API_SERVICE` | `myweather-api.service` |
+| `WEB_SERVICE` | `myweather-web.service` |
 
 ---
 

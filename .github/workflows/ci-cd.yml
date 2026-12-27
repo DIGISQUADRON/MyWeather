@@ -75,7 +75,7 @@ jobs:
     name: Deploy to EC2
     needs: ci
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     env:
       API_REMOTE_DIR: ${{ secrets.API_REMOTE_DIR || '/opt/myweather-api' }}
       WEB_REMOTE_DIR: ${{ secrets.WEB_REMOTE_DIR || '/opt/myweather-web' }}
@@ -89,44 +89,24 @@ jobs:
           name: ec2-packages
           path: dist
 
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/ec2_key
-          chmod 600 ~/.ssh/ec2_key
-          ssh-keyscan -p "${{ secrets.EC2_PORT || 22 }}" -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
-
-      - name: Upload packages to EC2
-        run: |
-          scp -i ~/.ssh/ec2_key -P "${{ secrets.EC2_PORT || 22 }}" \
-            dist/myweather-api.tar.gz dist/myweather-web.tar.gz \
-            "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:/tmp/"
-
       - name: Extract, update files & restart services on EC2
         run: |
-          ssh -i ~/.ssh/ec2_key -p "${{ secrets.EC2_PORT || 22 }}" "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" \
-            bash -s -- "${{ env.API_REMOTE_DIR }}" "${{ env.WEB_REMOTE_DIR }}" "${{ env.API_SERVICE }}" "${{ env.WEB_SERVICE }}" << 'EOF'
-            set -euo pipefail
-            API_DIR="$1"
-            WEB_DIR="$2"
-            API_SVC="$3"
-            WEB_SVC="$4"
+          set -euo pipefail
+          mkdir -p "${API_REMOTE_DIR}_staging" "${WEB_REMOTE_DIR}_staging"
 
-            mkdir -p "${API_DIR}_staging" "${WEB_DIR}_staging"
+          tar -xzf dist/myweather-api.tar.gz -C "${API_REMOTE_DIR}_staging"
+          tar -xzf dist/myweather-web.tar.gz -C "${WEB_REMOTE_DIR}_staging"
+          chmod +x "${API_REMOTE_DIR}_staging/MyWeather.Api" "${WEB_REMOTE_DIR}_staging/MyWeather.Web"
 
-            tar -xzf /tmp/myweather-api.tar.gz -C "${API_DIR}_staging"
-            tar -xzf /tmp/myweather-web.tar.gz -C "${WEB_DIR}_staging"
-            chmod +x "${API_DIR}_staging/MyWeather.Api" "${WEB_DIR}_staging/MyWeather.Web"
+          rm -rf "${API_REMOTE_DIR}" && mv "${API_REMOTE_DIR}_staging" "${API_REMOTE_DIR}"
+          rm -rf "${WEB_REMOTE_DIR}" && mv "${WEB_REMOTE_DIR}_staging" "${WEB_REMOTE_DIR}"
+          rm -rf dist
 
-            rm -rf "${API_DIR}" && mv "${API_DIR}_staging" "${API_DIR}"
-            rm -rf "${WEB_DIR}" && mv "${WEB_DIR}_staging" "${WEB_DIR}"
-            rm -f /tmp/myweather-api.tar.gz /tmp/myweather-web.tar.gz
+          sudo systemctl restart "${API_SERVICE}"
+          sudo systemctl restart "${WEB_SERVICE}"
 
-            sudo systemctl restart "${API_SVC}"
-            sudo systemctl restart "${WEB_SVC}"
-
-            sleep 2
-            sudo systemctl is-active --quiet "${API_SVC}"
-            sudo systemctl is-active --quiet "${WEB_SVC}"
-            curl -sf http://127.0.0.1:5106/health
-          EOF
+          sleep 2
+          sudo systemctl is-active --quiet "${API_SERVICE}"
+          sudo systemctl is-active --quiet "${WEB_SERVICE}"
+          curl -sf http://127.0.0.1:5000/health
+          curl -sf -o /dev/null http://127.0.0.1:5001/
