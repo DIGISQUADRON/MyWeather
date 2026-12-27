@@ -38,8 +38,8 @@ A portfolio web application that displays a **7-day temperature forecast** for a
    ```bash
    dotnet run --project src/MyWeather.Api
    ```
-   - OpenAPI spec: `http://localhost:5106/openapi/v1.json`
-   - Scalar API Reference: `http://localhost:5106/scalar/v1` (interactive requests disabled in `Production`)
+   - OpenAPI specs (`pt-BR` / `en-US`): `http://localhost:5106/openapi/pt-br.json` and `http://localhost:5106/openapi/en-us.json`
+   - Scalar API Reference: `http://localhost:5106/scalar` (bilingual document switcher; interactive requests disabled in `Production`)
 
 2. Choose your frontend (or run both simultaneously):
    - **Blazor Web App** (port `5235`):

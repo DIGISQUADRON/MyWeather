@@ -38,8 +38,8 @@ Aplicação web de portfólio que exibe a projeção da temperatura para **7 dia
    ```bash
    dotnet run --project src/MyWeather.Api
    ```
-   - OpenAPI spec: `http://localhost:5106/openapi/v1.json`
-   - Scalar API Reference: `http://localhost:5106/scalar/v1` (execução interativa desabilitada em `Production`)
+   - OpenAPI specs (`pt-BR` / `en-US`): `http://localhost:5106/openapi/pt-br.json` e `http://localhost:5106/openapi/en-us.json`
+   - Scalar API Reference: `http://localhost:5106/scalar` (seletor de idioma `pt-BR` / `en-US`; execução interativa desabilitada em `Production`)
 
 2. Escolha o frontend (ou rode os dois ao mesmo tempo):
    - **Blazor Web App** (porta `5235`):
