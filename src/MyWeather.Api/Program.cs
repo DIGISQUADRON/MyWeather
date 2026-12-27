@@ -6,6 +6,7 @@ using MyWeather.Api.Endpoints;
 using MyWeather.Api.Infrastructure.Nominatim;
 using MyWeather.Api.Infrastructure.OpenMeteo;
 using MyWeather.Api.Observability;
+using MyWeather.Api.OpenApi;
 using MyWeather.Api.Services;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -37,16 +38,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
     otelBuilder.UseOtlpExporter();
 }
 
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, _, _) =>
-    {
-        document.Info.Title = "MyWeather API";
-        document.Info.Version = "v1";
-        document.Info.Description = "API de previsão climática para 7 dias e geocodificação integrada ao Open-Meteo e Nominatim.";
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddBilingualOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddLocalization();
 builder.Services.AddMemoryCache();
@@ -127,7 +119,10 @@ app.UseRateLimiter();
 app.MapOpenApi();
 app.MapScalarApiReference(options =>
 {
-    options.WithTitle("MyWeather API");
+    options.WithTitle("MyWeather API")
+        .AddDocument("pt-br", "Português (pt-BR)")
+        .AddDocument("en-us", "English (en-US)");
+
     if (!app.Environment.IsDevelopment())
     {
         options.HideTestRequestButton = true;

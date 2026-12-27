@@ -85,11 +85,16 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal("Cidade", city.PlaceType);
     }
 
-    [Fact]
-    public async Task OpenApiDocument_ReturnsValidJsonWithExpectedPaths()
+    [Theory]
+    [InlineData("pt-br", "API de previsão climática", "Busca cidades por nome para centralizar o mapa.")]
+    [InlineData("en-us", "7-day weather forecast", "Searches cities by name to center the map.")]
+    public async Task OpenApiDocument_ReturnsLocalizedJsonWithExpectedPaths(
+        string documentName,
+        string expectedDescriptionFragment,
+        string expectedSearchSummary)
     {
         using var client = _factory.CreateClient();
-        var response = await client.GetAsync("/openapi/v1.json");
+        var response = await client.GetAsync($"/openapi/{documentName}.json");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
@@ -99,25 +104,31 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var root = document.RootElement;
 
         Assert.Equal("MyWeather API", root.GetProperty("info").GetProperty("title").GetString());
+        Assert.Contains(expectedDescriptionFragment, root.GetProperty("info").GetProperty("description").GetString());
 
         var paths = root.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/health", out _));
-        Assert.True(paths.TryGetProperty("/api/cities", out _));
+        Assert.True(paths.TryGetProperty("/api/cities", out var citiesPath));
         Assert.True(paths.TryGetProperty("/api/cities/reverse", out _));
         Assert.True(paths.TryGetProperty("/api/weather/forecast", out _));
+
+        var searchSummary = citiesPath.GetProperty("get").GetProperty("summary").GetString();
+        Assert.Equal(expectedSearchSummary, searchSummary);
     }
 
     [Fact]
-    public async Task ScalarUi_InDevelopment_ReturnsHtmlWithTestRequestEnabled()
+    public async Task ScalarUi_InDevelopment_ReturnsHtmlWithBothLanguagesAndTestRequestEnabled()
     {
         using var client = _factory.CreateClient();
-        var response = await client.GetAsync("/scalar/v1");
+        var response = await client.GetAsync("/scalar");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
 
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("MyWeather API", html);
+        Assert.Contains("pt-br", html);
+        Assert.Contains("en-us", html);
         Assert.DoesNotContain("\"hideTestRequestButton\":true", html);
     }
 
@@ -128,10 +139,10 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
             builder.UseEnvironment("Production"));
         using var client = prodFactory.CreateClient();
 
-        var openApiResponse = await client.GetAsync("/openapi/v1.json");
+        var openApiResponse = await client.GetAsync("/openapi/en-us.json");
         Assert.Equal(HttpStatusCode.OK, openApiResponse.StatusCode);
 
-        var scalarResponse = await client.GetAsync("/scalar/v1");
+        var scalarResponse = await client.GetAsync("/scalar");
         Assert.Equal(HttpStatusCode.OK, scalarResponse.StatusCode);
         Assert.Equal("text/html", scalarResponse.Content.Headers.ContentType?.MediaType);
 
