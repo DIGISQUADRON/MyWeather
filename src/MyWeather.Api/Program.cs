@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using MyWeather.Api.Endpoints;
@@ -118,7 +119,11 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
+var appVersion = typeof(Program).Assembly
+    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+    ?? "1.0.0";
+
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", version = appVersion }))
     .WithTags("Health")
     .WithName("HealthCheck");
 

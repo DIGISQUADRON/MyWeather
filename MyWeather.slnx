@@ -3,6 +3,31 @@
     <Project Path="src/MyWeather.Api/MyWeather.Api.csproj" />
     <Project Path="src/MyWeather.Web/MyWeather.Web.csproj" />
   </Folder>
+  <Folder Name="/src/MyWeather.Vue/">
+    <File Path="src/MyWeather.Vue/.env.example" />
+    <File Path="src/MyWeather.Vue/index.html" />
+    <File Path="src/MyWeather.Vue/package.json" />
+    <File Path="src/MyWeather.Vue/tsconfig.json" />
+    <File Path="src/MyWeather.Vue/vite.config.ts" />
+    <File Path="src/MyWeather.Vue/src/App.vue" />
+    <File Path="src/MyWeather.Vue/src/i18n.ts" />
+    <File Path="src/MyWeather.Vue/src/main.ts" />
+    <File Path="src/MyWeather.Vue/src/router.ts" />
+    <File Path="src/MyWeather.Vue/src/style.css" />
+    <File Path="src/MyWeather.Vue/src/components/AppFooter.vue" />
+    <File Path="src/MyWeather.Vue/src/components/AppHeader.vue" />
+    <File Path="src/MyWeather.Vue/src/components/WeatherMap.vue" />
+    <File Path="src/MyWeather.Vue/src/components/WeeklyForecastCards.vue" />
+    <File Path="src/MyWeather.Vue/src/components/WeeklyForecastChart.vue" />
+    <File Path="src/MyWeather.Vue/src/locales/en-US.json" />
+    <File Path="src/MyWeather.Vue/src/locales/pt-BR.json" />
+    <File Path="src/MyWeather.Vue/src/services/weatherApi.ts" />
+    <File Path="src/MyWeather.Vue/src/stores/weatherStore.ts" />
+    <File Path="src/MyWeather.Vue/src/types/weather.ts" />
+    <File Path="src/MyWeather.Vue/src/utils/weatherEmoji.ts" />
+    <File Path="src/MyWeather.Vue/src/views/ExploreView.vue" />
+    <File Path="src/MyWeather.Vue/src/views/HomeView.vue" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MyWeather.Api.Tests/MyWeather.Api.Tests.csproj" />
   </Folder>
