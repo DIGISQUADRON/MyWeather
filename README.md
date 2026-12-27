@@ -16,7 +16,7 @@ A portfolio web application that displays a **7-day temperature forecast** for a
   - `MyWeather.Api` isolates external API models (`Infrastructure/OpenMeteo` and `Infrastructure/Nominatim`) from public endpoint contracts (`Models/`).
   - `MyWeather.Web` defines its own `ViewModels` and communicates with the Minimal API strictly over HTTP/JSON, with no shared project coupling.
 - **Internationalization (`pt-BR` / `en-US`):** header language switcher backed by `.resx` resources in Blazor and `Accept-Language` propagation to the Minimal API.
-- **Feature-organized Minimal API:** `CityEndpoints` and `WeatherEndpoints` with input validation (`TypedResults.ValidationProblem`), in-memory caching (`IMemoryCache`), built-in **Rate Limiting** (`429 Too Many Requests`), and OpenAPI.
+- **Feature-organized Minimal API:** `CityEndpoints` and `WeatherEndpoints` with input validation (`TypedResults.ValidationProblem`), in-memory caching (`IMemoryCache`), built-in **Rate Limiting** (`429 Too Many Requests`), and OpenAPI + Scalar.
 - **Observability & Resilience:** OpenTelemetry distributed tracing, structured logging, custom cache/rate-limit metrics (`WeatherTelemetry`), and **Circuit Breaker + Retry** via `Microsoft.Extensions.Http.Resilience`.
 
 ## Repository Structure
@@ -25,7 +25,7 @@ A portfolio web application that displays a **7-day temperature forecast** for a
 ├── MyWeather.slnx
 ├── docs/images/             # Documentation screenshots
 ├── src/
-│   ├── MyWeather.Api/       # Minimal API (.NET 11) + Open-Meteo / Nominatim + Cache + OpenAPI + CORS
+│   ├── MyWeather.Api/       # Minimal API (.NET 11) + Open-Meteo / Nominatim + Cache + OpenAPI/Scalar + CORS
 │   ├── MyWeather.Web/       # Blazor Web App + Leaflet Map + 7-day SVG chart
 │   └── MyWeather.Vue/       # Vue 3 + TypeScript + Pinia + Leaflet SPA
 └── tests/
@@ -38,7 +38,8 @@ A portfolio web application that displays a **7-day temperature forecast** for a
    ```bash
    dotnet run --project src/MyWeather.Api
    ```
-   - Development OpenAPI spec: `http://localhost:5106/openapi/v1.json`
+   - OpenAPI spec: `http://localhost:5106/openapi/v1.json`
+   - Scalar API Reference: `http://localhost:5106/scalar/v1` (interactive requests disabled in `Production`)
 
 2. Choose your frontend (or run both simultaneously):
    - **Blazor Web App** (port `5235`):

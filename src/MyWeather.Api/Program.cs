@@ -11,6 +11,7 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,7 +37,16 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
     otelBuilder.UseOtlpExporter();
 }
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "MyWeather API";
+        document.Info.Version = "v1";
+        document.Info.Description = "API de previsão climática para 7 dias e geocodificação integrada ao Open-Meteo e Nominatim.";
+        return Task.CompletedTask;
+    });
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddLocalization();
 builder.Services.AddMemoryCache();
@@ -114,10 +124,15 @@ app.UseExceptionHandler();
 app.UseCors("FrontendPolicy");
 app.UseRateLimiter();
 
-if (app.Environment.IsDevelopment())
+app.MapOpenApi();
+app.MapScalarApiReference(options =>
 {
-    app.MapOpenApi();
-}
+    options.WithTitle("MyWeather API");
+    if (!app.Environment.IsDevelopment())
+    {
+        options.HideTestRequestButton = true;
+    }
+});
 
 var appVersion = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -125,7 +140,8 @@ var appVersion = typeof(Program).Assembly
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", version = appVersion }))
     .WithTags("Health")
-    .WithName("HealthCheck");
+    .WithName("HealthCheck")
+    .WithSummary("Verifica o status e a versão da API.");
 
 app.MapCityEndpoints();
 app.MapWeatherEndpoints();
