@@ -39,6 +39,8 @@ jobs:
 
       - name: Build Vue 3 frontend
         working-directory: src/MyWeather.Vue
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://myweatherapi.digisquadron.com.br' }}
         run: |
           npm ci
           npm run build
@@ -59,9 +61,11 @@ jobs:
           test -f artifacts/api/appsettings.Production.json
           test -f artifacts/web/MyWeather.Web
           test -f artifacts/web/appsettings.Production.json
+          test -f src/MyWeather.Vue/dist/index.html
           mkdir -p dist
           tar -czf dist/myweather-api.tar.gz -C artifacts/api .
           tar -czf dist/myweather-web.tar.gz -C artifacts/web .
+          tar -czf dist/myweather-vue.tar.gz -C src/MyWeather.Vue/dist .
           ls -lh dist/
 
       - name: Upload deploy packages
@@ -79,6 +83,7 @@ jobs:
     env:
       API_REMOTE_DIR: ${{ secrets.API_REMOTE_DIR || '/opt/myweather-api' }}
       WEB_REMOTE_DIR: ${{ secrets.WEB_REMOTE_DIR || '/opt/myweather-web' }}
+      VUE_REMOTE_DIR: ${{ secrets.VUE_REMOTE_DIR || '/opt/myweather-vue' }}
       API_SERVICE: ${{ secrets.API_SERVICE || 'myweather-api.service' }}
       WEB_SERVICE: ${{ secrets.WEB_SERVICE || 'myweather-web.service' }}
 
@@ -95,9 +100,10 @@ jobs:
           STAGE_DIR=$(mktemp -d)
           trap 'rm -rf "$STAGE_DIR"' EXIT
 
-          mkdir -p "$STAGE_DIR/api" "$STAGE_DIR/web"
+          mkdir -p "$STAGE_DIR/api" "$STAGE_DIR/web" "$STAGE_DIR/vue"
           tar -xzf dist/myweather-api.tar.gz -C "$STAGE_DIR/api"
           tar -xzf dist/myweather-web.tar.gz -C "$STAGE_DIR/web"
+          tar -xzf dist/myweather-vue.tar.gz -C "$STAGE_DIR/vue"
           chmod +x "$STAGE_DIR/api/MyWeather.Api" "$STAGE_DIR/web/MyWeather.Web"
 
           find "${API_REMOTE_DIR}" -mindepth 1 -delete
@@ -105,6 +111,9 @@ jobs:
 
           find "${WEB_REMOTE_DIR}" -mindepth 1 -delete
           cp -a "$STAGE_DIR/web/." "${WEB_REMOTE_DIR}/"
+
+          find "${VUE_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/vue/." "${VUE_REMOTE_DIR}/"
 
           rm -rf dist
 
