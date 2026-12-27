@@ -92,14 +92,20 @@ jobs:
       - name: Extract, update files & restart services on EC2
         run: |
           set -euo pipefail
-          mkdir -p "${API_REMOTE_DIR}_staging" "${WEB_REMOTE_DIR}_staging"
+          STAGE_DIR=$(mktemp -d)
+          trap 'rm -rf "$STAGE_DIR"' EXIT
 
-          tar -xzf dist/myweather-api.tar.gz -C "${API_REMOTE_DIR}_staging"
-          tar -xzf dist/myweather-web.tar.gz -C "${WEB_REMOTE_DIR}_staging"
-          chmod +x "${API_REMOTE_DIR}_staging/MyWeather.Api" "${WEB_REMOTE_DIR}_staging/MyWeather.Web"
+          mkdir -p "$STAGE_DIR/api" "$STAGE_DIR/web"
+          tar -xzf dist/myweather-api.tar.gz -C "$STAGE_DIR/api"
+          tar -xzf dist/myweather-web.tar.gz -C "$STAGE_DIR/web"
+          chmod +x "$STAGE_DIR/api/MyWeather.Api" "$STAGE_DIR/web/MyWeather.Web"
 
-          rm -rf "${API_REMOTE_DIR}" && mv "${API_REMOTE_DIR}_staging" "${API_REMOTE_DIR}"
-          rm -rf "${WEB_REMOTE_DIR}" && mv "${WEB_REMOTE_DIR}_staging" "${WEB_REMOTE_DIR}"
+          find "${API_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/api/." "${API_REMOTE_DIR}/"
+
+          find "${WEB_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/web/." "${WEB_REMOTE_DIR}/"
+
           rm -rf dist
 
           sudo systemctl restart "${API_SERVICE}"
