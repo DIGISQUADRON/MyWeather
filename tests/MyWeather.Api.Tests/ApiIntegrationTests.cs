@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,6 +83,60 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.NotNull(city);
         Assert.Equal("São Paulo", city.Name);
         Assert.Equal("Cidade", city.PlaceType);
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_ReturnsValidJsonWithExpectedPaths()
+    {
+        using var client = _factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+
+        var json = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        Assert.Equal("MyWeather API", root.GetProperty("info").GetProperty("title").GetString());
+
+        var paths = root.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/health", out _));
+        Assert.True(paths.TryGetProperty("/api/cities", out _));
+        Assert.True(paths.TryGetProperty("/api/cities/reverse", out _));
+        Assert.True(paths.TryGetProperty("/api/weather/forecast", out _));
+    }
+
+    [Fact]
+    public async Task ScalarUi_InDevelopment_ReturnsHtmlWithTestRequestEnabled()
+    {
+        using var client = _factory.CreateClient();
+        var response = await client.GetAsync("/scalar/v1");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("MyWeather API", html);
+        Assert.DoesNotContain("\"hideTestRequestButton\":true", html);
+    }
+
+    [Fact]
+    public async Task ScalarUi_InProduction_HidesTestRequestButton()
+    {
+        using var prodFactory = _factory.WithWebHostBuilder(builder =>
+            builder.UseEnvironment("Production"));
+        using var client = prodFactory.CreateClient();
+
+        var openApiResponse = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, openApiResponse.StatusCode);
+
+        var scalarResponse = await client.GetAsync("/scalar/v1");
+        Assert.Equal(HttpStatusCode.OK, scalarResponse.StatusCode);
+        Assert.Equal("text/html", scalarResponse.Content.Headers.ContentType?.MediaType);
+
+        var html = await scalarResponse.Content.ReadAsStringAsync();
+        Assert.Contains("\"hideTestRequestButton\":true", html);
     }
 
     private sealed class FakeWeatherProvider : IWeatherProvider
