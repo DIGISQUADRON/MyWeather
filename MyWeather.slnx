@@ -6,7 +6,7 @@
     <Project Path="src/MyWeather.Api/MyWeather.Api.csproj" />
     <Project Path="src/MyWeather.Web/MyWeather.Web.csproj" />
   </Folder>
-  <Folder Name="/src/MyWeather.Vue/" Id="53b42cfc-2690-4b14-3a68-7fdb688a5e43" />
+  <Folder Name="/src/MyWeather.Vue/" />
   <Folder Name="/tests/">
     <Project Path="tests/MyWeather.Api.Tests/MyWeather.Api.Tests.csproj" />
   </Folder>

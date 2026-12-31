@@ -7,6 +7,10 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: ec2-deploy-myweather
+  cancel-in-progress: false
+
 jobs:
   ci:
     name: Build, Test & Package
@@ -80,6 +84,8 @@ jobs:
     needs: ci
     if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: self-hosted
+    permissions:
+      contents: write
     env:
       API_REMOTE_DIR: ${{ secrets.API_REMOTE_DIR || '/opt/myweather-api' }}
       WEB_REMOTE_DIR: ${{ secrets.WEB_REMOTE_DIR || '/opt/myweather-web' }}
@@ -88,6 +94,9 @@ jobs:
       WEB_SERVICE: ${{ secrets.WEB_SERVICE || 'myweather-web.service' }}
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download deploy packages
         uses: actions/download-artifact@v4
         with:
@@ -125,3 +134,19 @@ jobs:
           sudo systemctl is-active --quiet "${WEB_SERVICE}"
           curl -sf http://127.0.0.1:5000/health
           curl -sf -o /dev/null http://127.0.0.1:5001/
+
+      - name: Criar e enviar Annotated Tag da versão estável
+        run: |
+          set -euo pipefail
+          TODAY="v$(date +'%Y.%m.%d')"
+          git fetch --tags --force
+          LAST_SEQ=$(git tag -l "${TODAY}-*" | sed "s/${TODAY}-//" | sort -n | tail -n 1 || true)
+          NEXT_SEQ=$(( ${LAST_SEQ:-0} + 1 ))
+          TAG_NAME="${TODAY}-${NEXT_SEQ}"
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG_NAME" -m "$COMMIT_MSG"
+          git push origin "$TAG_NAME"
+          echo "Tag publicada: $TAG_NAME ($COMMIT_MSG)"
