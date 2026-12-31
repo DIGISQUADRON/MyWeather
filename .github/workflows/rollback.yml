@@ -1,0 +1,135 @@
+name: MyWeather Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: 'Tag de destino (ex: v2026.12.31-1)'
+        required: true
+        type: string
+
+concurrency:
+  group: ec2-deploy-myweather
+  cancel-in-progress: false
+
+jobs:
+  build_rollback:
+    name: Build & Package Tag (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout da tag informada
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_tag }}
+
+      - name: Validar se a tag existe
+        run: |
+          set -euo pipefail
+          git rev-parse --verify "refs/tags/${{ inputs.target_tag }}" >/dev/null 2>&1 || {
+            echo "Erro: a tag '${{ inputs.target_tag }}' não foi encontrada."
+            exit 1
+          }
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore .NET dependencies
+        run: dotnet restore MyWeather.slnx
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: src/MyWeather.Vue/package-lock.json
+
+      - name: Build Vue 3 frontend
+        working-directory: src/MyWeather.Vue
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://myweatherapi.digisquadron.com.br' }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish MyWeather.Api (linux-x64 self-contained)
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          dotnet publish src/MyWeather.Api/MyWeather.Api.csproj -c Release -r linux-x64 --self-contained true -p:InformationalVersion="rollback-${{ inputs.target_tag }}+${SHORT_SHA}" -o artifacts/api
+
+      - name: Publish MyWeather.Web (linux-x64 self-contained)
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          dotnet publish src/MyWeather.Web/MyWeather.Web.csproj -c Release -r linux-x64 --self-contained true -p:CompressionEnabled=false -p:InformationalVersion="rollback-${{ inputs.target_tag }}+${SHORT_SHA}" -o artifacts/web
+
+      - name: Validate & compress rollback packages
+        run: |
+          test -f artifacts/api/MyWeather.Api
+          test -f artifacts/api/appsettings.Production.json
+          test -f artifacts/web/MyWeather.Web
+          test -f artifacts/web/appsettings.Production.json
+          test -f src/MyWeather.Vue/dist/index.html
+          mkdir -p dist
+          tar -czf dist/myweather-api.tar.gz -C artifacts/api .
+          tar -czf dist/myweather-web.tar.gz -C artifacts/web .
+          tar -czf dist/myweather-vue.tar.gz -C src/MyWeather.Vue/dist .
+          ls -lh dist/
+
+      - name: Upload rollback packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: ec2-rollback-packages
+          path: dist/*.tar.gz
+          retention-days: 1
+
+  rollback_deploy:
+    name: Rollback on EC2 (self-hosted)
+    needs: build_rollback
+    runs-on: self-hosted
+    env:
+      API_REMOTE_DIR: ${{ secrets.API_REMOTE_DIR || '/opt/myweather-api' }}
+      WEB_REMOTE_DIR: ${{ secrets.WEB_REMOTE_DIR || '/opt/myweather-web' }}
+      VUE_REMOTE_DIR: ${{ secrets.VUE_REMOTE_DIR || '/opt/myweather-vue' }}
+      API_SERVICE: ${{ secrets.API_SERVICE || 'myweather-api.service' }}
+      WEB_SERVICE: ${{ secrets.WEB_SERVICE || 'myweather-web.service' }}
+
+    steps:
+      - name: Download rollback packages
+        uses: actions/download-artifact@v4
+        with:
+          name: ec2-rollback-packages
+          path: dist
+
+      - name: Extract, restore files & restart services on EC2
+        run: |
+          set -euo pipefail
+          STAGE_DIR=$(mktemp -d)
+          trap 'rm -rf "$STAGE_DIR"' EXIT
+
+          mkdir -p "$STAGE_DIR/api" "$STAGE_DIR/web" "$STAGE_DIR/vue"
+          tar -xzf dist/myweather-api.tar.gz -C "$STAGE_DIR/api"
+          tar -xzf dist/myweather-web.tar.gz -C "$STAGE_DIR/web"
+          tar -xzf dist/myweather-vue.tar.gz -C "$STAGE_DIR/vue"
+          chmod +x "$STAGE_DIR/api/MyWeather.Api" "$STAGE_DIR/web/MyWeather.Web"
+
+          find "${API_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/api/." "${API_REMOTE_DIR}/"
+
+          find "${WEB_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/web/." "${WEB_REMOTE_DIR}/"
+
+          find "${VUE_REMOTE_DIR}" -mindepth 1 -delete
+          cp -a "$STAGE_DIR/vue/." "${VUE_REMOTE_DIR}/"
+
+          rm -rf dist
+
+          sudo systemctl restart "${API_SERVICE}"
+          sudo systemctl restart "${WEB_SERVICE}"
+
+          sleep 2
+          sudo systemctl is-active --quiet "${API_SERVICE}"
+          sudo systemctl is-active --quiet "${WEB_SERVICE}"
+          curl -sf http://127.0.0.1:5000/health
+          curl -sf -o /dev/null http://127.0.0.1:5001/
